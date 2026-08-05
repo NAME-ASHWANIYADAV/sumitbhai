@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutra — Agent Console (prototype)</title>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   SUTRA · agent console prototype
+   Direction: "operations room at 9am" — instrumentation, not app.
+   Colour is reserved almost entirely for signal.
+   Violet is the thread: continuity across channels. Nothing else
+   in the interface is allowed to be violet.
+   Telemetry is monospace; human speech is proportional. That split
+   is semantic, not decorative.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  --paper:      #F7F8FA;
+  --surface:    #FFFFFF;
+  --surface-2:  #EFF1F5;
+  --line:       #DDE1E8;
+  --line-soft:  #E8EBF0;
+  --ink:        #12151C;
+  --slate:      #5A6472;
+  --slate-dim:  #8B94A3;
+
+  --thread:     #6D5BD0;
+  --thread-dim: #E8E4F8;
+
+  --hot:        #E5484D;
+  --hot-bg:     #FDECEC;
+  --warm:       #B7791F;
+  --warm-bg:    #FDF4E3;
+  --cool:       #0F8B7E;
+  --cool-bg:    #E4F5F2;
+
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --r: 4px;
+  --shadow: 0 1px 2px rgba(18,21,28,.06), 0 4px 12px rgba(18,21,28,.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper:      #0C0E13;
+    --surface:    #14171E;
+    --surface-2:  #1B1F28;
+    --line:       #262B36;
+    --line-soft:  #1F242E;
+    --ink:        #E8EBF0;
+    --slate:      #9AA3B2;
+    --slate-dim:  #6B7484;
+
+    --thread:     #9B8AF0;
+    --thread-dim: #241F3D;
+
+    --hot:        #FF6369;
+    --hot-bg:     #2A1517;
+    --warm:       #F5B544;
+    --warm-bg:    #2A2113;
+    --cool:       #2DD4BF;
+    --cool-bg:    #0F2926;
+
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 12px rgba(0,0,0,.25);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper:#0C0E13; --surface:#14171E; --surface-2:#1B1F28; --line:#262B36; --line-soft:#1F242E;
+  --ink:#E8EBF0; --slate:#9AA3B2; --slate-dim:#6B7484;
+  --thread:#9B8AF0; --thread-dim:#241F3D;
+  --hot:#FF6369; --hot-bg:#2A1517; --warm:#F5B544; --warm-bg:#2A2113; --cool:#2DD4BF; --cool-bg:#0F2926;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 12px rgba(0,0,0,.25);
+}
+:root[data-theme="light"] {
+  --paper:#F7F8FA; --surface:#FFFFFF; --surface-2:#EFF1F5; --line:#DDE1E8; --line-soft:#E8EBF0;
+  --ink:#12151C; --slate:#5A6472; --slate-dim:#8B94A3;
+  --thread:#6D5BD0; --thread-dim:#E8E4F8;
+  --hot:#E5484D; --hot-bg:#FDECEC; --warm:#B7791F; --warm-bg:#FDF4E3; --cool:#0F8B7E; --cool-bg:#E4F5F2;
+  --shadow: 0 1px 2px rgba(18,21,28,.06), 0 4px 12px rgba(18,21,28,.04);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--sans); font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--thread); outline-offset: 2px; border-radius: 2px; }
+
+/* telemetry voice */
+.tel {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .02em;
+  color: var(--slate-dim); font-variant-numeric: tabular-nums;
+}
+.tel-lg { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.eyebrow {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--slate-dim);
+}
+
+/* ── shell ───────────────────────────────────────────────── */
+header {
+  display: flex; align-items: center; gap: 20px;
+  padding: 0 18px; height: 52px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 30;
+}
+.brand { display: flex; align-items: baseline; gap: 9px; }
+.brand b { font-size: 16px; letter-spacing: -.01em; font-weight: 650; }
+.brand span { font-family: var(--mono); font-size: 10px; color: var(--slate-dim); letter-spacing: .1em; }
+.brand-mark {
+  width: 3px; height: 20px; background: var(--thread);
+  align-self: center; border-radius: 2px;
+}
+
+.viewtabs { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: var(--r); }
+.viewtabs button {
+  border: 0; background: none; padding: 5px 13px; border-radius: 3px;
+  font-size: 12.5px; color: var(--slate); font-weight: 500;
+}
+.viewtabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+.hgap { flex: 1; }
+.iconbtn {
+  border: 1px solid var(--line); background: var(--surface);
+  border-radius: var(--r); padding: 5px 10px; font-size: 12px; color: var(--slate);
+}
+.iconbtn:hover { border-color: var(--slate-dim); color: var(--ink); }
+.whoami { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--slate); }
+.avatar {
+  width: 26px; height: 26px; border-radius: 50%; background: var(--thread);
+  color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600;
+}
+
+/* ── layout ──────────────────────────────────────────────── */
+main { display: grid; grid-template-columns: 268px minmax(0,1fr) 300px; height: calc(100vh - 52px); }
+@media (max-width: 1180px) { main { grid-template-columns: 240px minmax(0,1fr); } aside.ctx { display: none; } }
+@media (max-width: 820px)  { main { grid-template-columns: 1fr; } nav.queue { display: none; } }
+
+nav.queue, aside.ctx { overflow-y: auto; background: var(--surface); }
+nav.queue { border-right: 1px solid var(--line); }
+aside.ctx { border-left: 1px solid var(--line); }
+section.stage { overflow-y: auto; background: var(--paper); }
+
+.panelhead {
+  position: sticky; top: 0; background: var(--surface); z-index: 5;
+  padding: 13px 14px 9px; border-bottom: 1px solid var(--line-soft);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+/* ── queue ───────────────────────────────────────────────── */
+.qitem {
+  display: block; width: 100%; text-align: left; border: 0;
+  border-bottom: 1px solid var(--line-soft); background: none;
+  padding: 12px 14px 12px 11px; border-left: 3px solid transparent;
+}
+.qitem:hover { background: var(--surface-2); }
+.qitem[aria-current="true"] { background: var(--surface-2); border-left-color: var(--thread); }
+.qrow { display: flex; align-items: center; gap: 8px; }
+.risk {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+  padding: 1px 5px; border-radius: 3px; font-variant-numeric: tabular-nums;
+}
+.risk.hot  { background: var(--hot-bg);  color: var(--hot); }
+.risk.warm { background: var(--warm-bg); color: var(--warm); }
+.risk.cool { background: var(--cool-bg); color: var(--cool); }
+.qname { font-weight: 550; font-size: 13.5px; flex: 1; }
+.qmeta { margin-top: 5px; display: flex; align-items: center; gap: 6px; }
+.qsub  { margin-top: 4px; font-size: 12px; color: var(--slate); }
+.qdriver { margin-top: 6px; font-size: 11.5px; color: var(--slate-dim); display: flex; gap: 5px; }
+.qdriver::before { content: "▸"; color: var(--hot); }
+
+.livedot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--hot);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+@media (prefers-reduced-motion: reduce) { .livedot { animation: none } }
+
+.autoblock { padding: 13px 14px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.autoblock h4 { margin: 0 0 7px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--slate-dim); font-family: var(--mono); font-weight: 500; }
+.autoline { display: flex; justify-content: space-between; font-size: 12px; color: var(--slate); padding: 2px 0; }
+.autoline span:last-child { font-family: var(--mono); font-size: 11px; }
+
+/* ── stage header ────────────────────────────────────────── */
+.stagehead { padding: 16px 26px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.stagehead h1 { margin: 0; font-size: 19px; letter-spacing: -.015em; font-weight: 620; }
+.stagehead .sub { margin-top: 5px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.badge {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em;
+  padding: 2px 7px; border-radius: 3px; text-transform: uppercase;
+}
+.badge.hot  { background: var(--hot-bg);  color: var(--hot); }
+.badge.warm { background: var(--warm-bg); color: var(--warm); }
+.badge.cool { background: var(--cool-bg); color: var(--cool); }
+.badge.thread { background: var(--thread-dim); color: var(--thread); }
+
+/* ── THE THREAD — signature element ──────────────────────── */
+.timeline { position: relative; padding: 22px 26px 40px 26px; }
+.timeline::before {
+  content: ""; position: absolute; left: 45px; top: 0; bottom: 0;
+  width: 2px; background: var(--thread); opacity: .28;
+}
+
+.tnode { position: relative; padding-left: 42px; margin-bottom: 22px; }
+.tnode > .glyph {
+  position: absolute; left: -13px; top: 1px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--thread);
+  display: grid; place-items: center; font-size: 12px; z-index: 2;
+}
+.tnode.ai   > .glyph { border-color: var(--thread); background: var(--thread); color: #fff; }
+.tnode.act  > .glyph { border-color: var(--cool); color: var(--cool); }
+.tnode.alert> .glyph { border-color: var(--hot);  color: var(--hot); }
+
+.tmeta { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; flex-wrap: wrap; }
+.tactor { font-size: 12.5px; font-weight: 600; }
+
+.bubble {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 11px 14px; max-width: 620px;
+  font-size: 14px; line-height: 1.55;
+}
+.tnode.ai .bubble { border-color: var(--thread); background: var(--thread-dim); }
+.tnode.alert .bubble { border-color: var(--hot); background: var(--hot-bg); }
+.tnode.act .bubble { border-color: var(--cool); background: var(--cool-bg); }
+
+.annot { margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; }
+.annot .tel { display: inline-flex; align-items: center; gap: 4px; }
+
+/* entity-source highlighting: click a node, see what it taught us */
+.tnode.sourced .bubble { box-shadow: 0 0 0 2px var(--thread); }
+
+/* ── the risk: elapsed time as the loudest element ───────── */
+.gap {
+  position: relative; padding-left: 42px; margin: 0 0 22px;
+  display: flex; align-items: center; gap: 14px; min-height: 62px;
+}
+.gap::before {
+  content: ""; position: absolute; left: 19px; top: 0; bottom: 0; width: 2px;
+  background: repeating-linear-gradient(to bottom, var(--thread) 0 4px, transparent 4px 10px);
+  opacity: .5;
+}
+.gap .amount {
+  font-family: var(--mono); font-size: clamp(30px, 5vw, 46px); font-weight: 300;
+  letter-spacing: -.03em; line-height: 1; color: var(--hot); font-variant-numeric: tabular-nums;
+}
+.gap.quiet .amount { color: var(--slate-dim); font-weight: 200; }
+.gap .why { font-size: 12.5px; color: var(--slate); max-width: 280px; }
+.gap .why b { color: var(--hot); font-weight: 600; }
+.gap.quiet .why b { color: var(--slate); }
+
+.daymark { padding-left: 42px; margin: 0 0 16px; }
+
+/* ── composer / suggestion ───────────────────────────────── */
+.suggest {
+  margin: 4px 0 0 42px; max-width: 640px;
+  border: 1px solid var(--thread); border-radius: var(--r);
+  background: var(--surface); overflow: hidden;
+}
+.suggest > header {
+  all: unset; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 13px; background: var(--thread-dim); border-bottom: 1px solid var(--thread);
+}
+.suggest .body { padding: 13px; font-size: 14px; line-height: 1.6; }
+.suggest textarea {
+  width: 100%; min-height: 130px; border: 1px solid var(--line); border-radius: var(--r);
+  padding: 10px; font: inherit; background: var(--paper); color: var(--ink); resize: vertical;
+}
+.cites { padding: 0 13px 11px; display: flex; gap: 6px; flex-wrap: wrap; }
+.cite {
+  font-family: var(--mono); font-size: 10.5px; padding: 2px 6px; border-radius: 3px;
+  background: var(--surface-2); color: var(--slate); border: 1px solid var(--line);
+}
+.cite::before { content: "🔗 "; }
+.acts { display: flex; gap: 8px; padding: 11px 13px; border-top: 1px solid var(--line-soft); }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  padding: 6px 14px; border-radius: var(--r); font-size: 13px; font-weight: 520;
+}
+.btn:hover { border-color: var(--slate-dim); }
+.btn.primary { background: var(--thread); border-color: var(--thread); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { border-color: transparent; color: var(--slate); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.composer { margin: 20px 0 0 42px; max-width: 640px; display: flex; gap: 8px; }
+.composer input {
+  flex: 1; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px;
+  font: inherit; background: var(--surface); color: var(--ink);
+}
+
+/* ── context rail ────────────────────────────────────────── */
+.ctxsec { padding: 13px 14px; border-bottom: 1px solid var(--line-soft); }
+.ctxsec h3 {
+  margin: 0 0 9px; font-family: var(--mono); font-size: 10px; letter-spacing: .13em;
+  text-transform: uppercase; color: var(--slate-dim); font-weight: 500;
+}
+.who { display: flex; align-items: center; gap: 10px; }
+.who .avatar { width: 34px; height: 34px; font-size: 13px; }
+.who b { display: block; font-size: 14px; }
+
+.kv { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12.5px; }
+.kv span:first-child { color: var(--slate); }
+.kv span:last-child { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.flag { border-radius: var(--r); padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; line-height: 1.45; }
+.flag.hot  { background: var(--hot-bg);  border-left: 3px solid var(--hot); }
+.flag.warm { background: var(--warm-bg); border-left: 3px solid var(--warm); }
+.flag b { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-family: var(--mono); margin-bottom: 3px; }
+.flag.hot b { color: var(--hot); }
+.flag.warm b { color: var(--warm); }
+
+.ent { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 12.5px; transition: background .18s; border-radius: 3px; }
+.ent.lit { background: var(--thread-dim); box-shadow: 0 0 0 4px var(--thread-dim); }
+.ent .tick { color: var(--cool); font-size: 11px; }
+
+.dontask {
+  margin-top: 9px; padding: 8px 10px; border: 1px dashed var(--thread);
+  border-radius: var(--r); font-size: 11.5px; color: var(--thread);
+  font-family: var(--mono); letter-spacing: .03em; text-align: center;
+}
+
+.nba { border: 1px solid var(--line); border-radius: var(--r); padding: 11px; margin-bottom: 9px; background: var(--surface); }
+.nba .rank { font-family: var(--mono); font-size: 10px; color: var(--slate-dim); }
+.nba .title { font-size: 13.5px; font-weight: 570; margin: 3px 0 7px; }
+.nba .facts { display: flex; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+.nba .btn { width: 100%; text-align: center; }
+.nba.done { border-color: var(--cool); background: var(--cool-bg); }
+
+.sparkrow { display: flex; align-items: flex-end; gap: 4px; height: 34px; margin: 6px 0 3px; }
+.sparkrow i {
+  flex: 1; border-radius: 2px 2px 0 0; display: block;
+  background: var(--hot); opacity: .75;
+}
+
+/* ── ops view ────────────────────────────────────────────── */
+.ops { padding: 24px 26px 60px; }
+.opsgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 12px; margin-bottom: 22px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 15px; }
+.stat .n { font-family: var(--mono); font-size: 26px; font-weight: 400; letter-spacing: -.02em; margin: 5px 0 2px; font-variant-numeric: tabular-nums; }
+.stat .d { font-size: 11.5px; font-family: var(--mono); }
+.stat .d.up { color: var(--cool); } .stat .d.down { color: var(--hot); }
+
+.opscols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px,1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.card > h3 { margin: 0; padding: 12px 15px; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; font-weight: 600; }
+.card > div { padding: 13px 15px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--slate-dim); font-weight: 500; padding-bottom: 7px; }
+td { padding: 6px 0; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
+td:not(:first-child) { font-family: var(--mono); font-size: 12px; }
+tr.flagged td { background: var(--hot-bg); }
+.tier { font-family: var(--mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+.tier.AUTO { background: var(--cool-bg); color: var(--cool); }
+.tier.RECOMMEND { background: var(--warm-bg); color: var(--warm); }
+.tier.SHADOW { background: var(--surface-2); color: var(--slate); }
+
+.attn { display: flex; gap: 9px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 12.5px; align-items: flex-start; }
+.attn:first-child { border-top: 0; }
+.attn .mk { font-size: 13px; line-height: 1.3; }
+
+.note { font-size: 11.5px; color: var(--slate-dim); line-height: 1.5; margin-top: 10px; }
+
+/* ── modal ───────────────────────────────────────────────── */
+.scrim {
+  position: fixed; inset: 0; background: rgba(12,14,19,.55); backdrop-filter: blur(2px);
+  display: grid; place-items: center; z-index: 60; padding: 20px;
+}
+.scrim[hidden] { display: none; }
+.modal { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; max-width: 440px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.modal h2 { margin: 0; padding: 15px 18px; font-size: 15px; border-bottom: 1px solid var(--line-soft); }
+.modal .m-body { padding: 16px 18px; font-size: 13.5px; line-height: 1.6; color: var(--slate); }
+.modal .m-body strong { color: var(--ink); }
+.irrev { margin-top: 12px; padding: 10px 12px; background: var(--hot-bg); border-left: 3px solid var(--hot); border-radius: var(--r); color: var(--ink); font-size: 12.5px; }
+.modal .m-acts { display: flex; justify-content: flex-end; gap: 8px; padding: 13px 18px; border-top: 1px solid var(--line-soft); }
+.btn.danger { background: var(--hot); border-color: var(--hot); color: #fff; }
+
+/* ── toast ───────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(80px);
+  background: var(--ink); color: var(--paper); padding: 10px 18px; border-radius: var(--r);
+  font-size: 13px; z-index: 80; opacity: 0; transition: all .28s cubic-bezier(.2,.8,.2,1);
+  box-shadow: 0 8px 28px rgba(0,0,0,.3); pointer-events: none;
+}
+#toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #toast { transition: opacity .01s } }
+
+.hint {
+  margin: 0 26px 0; padding: 10px 13px; background: var(--thread-dim);
+  border-left: 3px solid var(--thread); border-radius: var(--r);
+  font-size: 12.5px; color: var(--ink);
+}
+.hint b { color: var(--thread); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <b>Sutra</b>
+    <span>PROTOTYPE</span>
+  </div>
+  <div class="viewtabs" role="tablist">
+    <button role="tab" aria-selected="true"  data-view="agent">Agent console</button>
+    <button role="tab" aria-selected="false" data-view="ops">Operations</button>
+  </div>
+  <div class="hgap"></div>
+  <button class="iconbtn" id="themebtn" title="Toggle theme">◐ Theme</button>
+  <div class="whoami"><div class="avatar">PS</div> Priya S.</div>
+</header>
+
+<main id="app"></main>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <h2 id="mtitle">Confirm action</h2>
+    <div class="m-body" id="mbody"></div>
+    <div class="m-acts">
+      <button class="btn ghost" data-close>Cancel</button>
+      <button class="btn danger" id="marm" disabled>Arming…</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   DATA — synthetic, but shaped exactly like the real schema
+   described in 02-AI-Blueprint.md §2.2
+   ═══════════════════════════════════════════════════════════ */
+
+const CH = { whatsapp:"💬", voice:"📞", email:"✉️", webchat:"⌨︎", system:"⚙" };
+
+const CUSTOMERS = [
+  {
+    id: "rahul", risk: 0.89, name: "Rahul Mehta", initials: "RM",
+    channel: "voice", live: true, wait: "LIVE 02:14",
+    intent: "refund_status", order: "#4471",
+    driver: "3rd contact · promise broken 3 Aug",
+    tier: "Gold", tenure: "4 years", ltv: "₹2,40,000",
+    sentimentTrack: [-0.15, -0.40, -0.72],
+    flags: [
+      { k:"hot",  t:"Open issue",     b:"Order #4471 · returned 24 Jul. Refund PENDING 12 days against a 5-day SLA." },
+      { k:"hot",  t:"Broken promise", b:"3 Aug — agent Karan committed refund within 48h. Not met." }
+    ],
+    entities: [
+      { id:"e1", label:"Order #4471",        from:"n1" },
+      { id:"e2", label:"Return date 24 Jul", from:"n1" },
+      { id:"e3", label:"Bank a/c ••••4821",  from:"n4" },
+      { id:"e4", label:"Prefers WhatsApp",   from:"n1" },
+      { id:"e5", label:"Language EN + HI",   from:"n4" }
+    ],
+    nba: [
+      { id:"a1", title:"Process refund ₹3,499 now", conf:0.94, reversible:true,
+        note:"Releases the held refund to the customer's registered account." },
+      { id:"a2", title:"Apply ₹200 goodwill credit", conf:0.81, reversible:true,
+        note:"Policy CG-204 permits goodwill up to ₹500 on SLA breach." },
+      { id:"a3", title:"Close account", conf:0.22, reversible:false,
+        note:"Permanently closes the customer account and forfeits loyalty balance." }
+    ],
+    suggestion: {
+      text: "I can see your refund for order 4471 is 12 days overdue, and that we committed to 48 hours on Sunday and missed it. That's on us. I'm processing the ₹3,499 refund right now and adding ₹200 credit for the delay. You'll have confirmation on WhatsApp in two minutes.",
+      conf: 0.91,
+      cites: ["OMS #4471", "policy CG-118", "promise log 3 Aug", "goodwill CG-204"]
+    },
+    timeline: [
+      { id:"n1", day:"Fri 1 Aug", t:"09:12", who:"Rahul Mehta", kind:"customer", ch:"whatsapp",
+        text:"Hi, I returned order 4471 on the 24th and the refund still isn't showing in my account.",
+        annot:["refund_status · 0.94","😐 neutral −0.15"] },
+      { id:"n2", day:null, t:"09:12", who:"Sutra", kind:"ai", ch:"whatsapp",
+        text:"Your refund for #4471 is with our finance team — that's 8 days against a 5-day SLA, so I'm escalating it now. I'll confirm here as soon as it moves.",
+        annot:["✅ auto-executed · escalate_finance","grounded · 2 sources"] },
+      { gapDays:2, quiet:true, why:"No update sent. Customer had to make contact again." },
+      { id:"n3", day:"Sun 3 Aug", t:"14:30", who:"Rahul Mehta", kind:"customer", ch:"voice",
+        text:"It's been over a week now. I need to know when I'm getting my money back.",
+        annot:["refund_status","😠 −0.40","🎙 168 wpm (base 142) ↑"] },
+      { id:"n4", day:null, t:"14:33", who:"Karan D. (agent)", kind:"agent", ch:"voice",
+        text:"I've raised this with our finance team — you'll have it within 48 hours.",
+        annot:["⚠️ PROMISE LOGGED · due 5 Aug"] },
+      { gapDays:2, quiet:false, why:"Promise due 5 Aug. <b>Not met.</b> No proactive contact was made." },
+      { id:"n5", day:"Tue 5 Aug · today", t:"09:14", who:"Rahul Mehta", kind:"customer", ch:"voice",
+        text:"This is the third time I'm calling about the same thing.",
+        annot:["refund_status","😡 −0.72","🎙 178 wpm ↑↑ · 3 interruptions"] }
+    ]
+  },
+  {
+    id: "sneha", risk: 0.71, name: "Sneha Kulkarni", initials: "SK",
+    channel: "whatsapp", live: false, wait: "waiting 4m",
+    intent: "delivery_delay", order: "#8802",
+    driver: "2nd contact · SLA 82% elapsed",
+    tier: "Silver", tenure: "2 years", ltv: "₹68,000",
+    sentimentTrack: [-0.20, -0.44],
+    flags: [
+      { k:"warm", t:"SLA at risk", b:"Order #8802 · 82% of the delivery SLA window elapsed. Breach in ~4 hours." }
+    ],
+    entities: [
+      { id:"f1", label:"Order #8802",      from:"m1" },
+      { id:"f2", label:"Pincode 411045",   from:"m1" },
+      { id:"f3", label:"Prefers Hindi",    from:"m3" }
+    ],
+    nba: [
+      { id:"b1", title:"Reschedule delivery to 6 Aug", conf:0.88, reversible:true,
+        note:"Books the next available slot with the logistics partner." },
+      { id:"b2", title:"Send live tracking link", conf:0.96, reversible:true,
+        note:"Sends the courier's live tracking URL on WhatsApp." }
+    ],
+    suggestion: {
+      text: "Your order 8802 is with the courier in Pune and is running behind — I'm sorry about that. I can move it to a confirmed slot tomorrow between 10am and 1pm, or send you live tracking so you can watch it. Which would you prefer?",
+      conf: 0.87,
+      cites: ["OMS #8802", "courier API", "policy DL-31"]
+    },
+    timeline: [
+      { id:"m1", day:"Mon 4 Aug", t:"18:40", who:"Sneha Kulkarni", kind:"customer", ch:"whatsapp",
+        text:"Order 8802 was supposed to arrive today, nothing yet.",
+        annot:["delivery_delay · 0.91","😐 −0.20"] },
+      { id:"m2", day:null, t:"18:40", who:"Sutra", kind:"ai", ch:"whatsapp",
+        text:"It's out with the courier in Pune and running a day behind. I've flagged it as priority — I'll update you by tomorrow morning.",
+        annot:["✅ auto-executed · flag_priority"] },
+      { gapDays:1, quiet:true, why:"Priority flag raised, but the shipment did not move." },
+      { id:"m3", day:"Tue 5 Aug", t:"09:36", who:"Sneha Kulkarni", kind:"customer", ch:"whatsapp",
+        text:"Aaj bhi nahi aaya. Kab tak milega?",
+        annot:["delivery_delay","😠 −0.44","🌐 hi-Latn detected · code-switched"] }
+    ]
+  },
+  {
+    id: "amit", risk: 0.44, name: "Amit Patel", initials: "AP",
+    channel: "email", live: false, wait: "waiting 22m",
+    intent: "invoice_query", order: "#7130",
+    driver: "1st contact · SLA 31% elapsed",
+    tier: "Standard", tenure: "8 months", ltv: "₹14,200",
+    sentimentTrack: [0.05],
+    flags: [],
+    entities: [
+      { id:"g1", label:"Order #7130",    from:"p1" },
+      { id:"g2", label:"GSTIN on file",  from:"p1" }
+    ],
+    nba: [
+      { id:"c1", title:"Regenerate GST invoice", conf:0.93, reversible:true,
+        note:"Reissues the tax invoice with the GSTIN on file and emails it." }
+    ],
+    suggestion: {
+      text: "I've regenerated the GST invoice for order 7130 with the GSTIN we have on file and sent it to this address. If the GSTIN has changed, reply here and I'll reissue it.",
+      conf: 0.93,
+      cites: ["OMS #7130", "billing profile", "policy FIN-09"]
+    },
+    timeline: [
+      { id:"p1", day:"Tue 5 Aug", t:"09:02", who:"Amit Patel", kind:"customer", ch:"email",
+        text:"The invoice for order 7130 doesn't show our GST number. Could you send a corrected one?",
+        annot:["invoice_query · 0.89","🙂 +0.05"] }
+    ]
+  }
+];
+
+const OPS = {
+  stats: [
+    { label:"Contacts today",   n:"6,847",  d:"▲ 4% vs avg",        cls:"" },
+    { label:"AI contained",     n:"35.0%",  d:"▲ 2.3pp",            cls:"up" },
+    { label:"Average handle time", n:"4m 00s", d:"▼ 25%",           cls:"up" },
+    { label:"Repeat information rate", n:"18.4%", d:"▼ from 64% baseline", cls:"up" }
+  ],
+  intents: [
+    { name:"order_status",  cont:"94%", csat:"+0.3", tier:"AUTO" },
+    { name:"tracking_link", cont:"97%", csat:"+0.2", tier:"AUTO" },
+    { name:"return_policy", cont:"89%", csat:"+0.1", tier:"AUTO" },
+    { name:"refund_status", cont:"41%", csat:"−0.1", tier:"RECOMMEND" },
+    { name:"delivery_delay",cont:"28%", csat:"+0.0", tier:"RECOMMEND" },
+    { name:"invoice_query", cont:"12%", csat:"—",    tier:"SHADOW" },
+    { name:"complaint",     cont:"4%",  csat:"−0.4", tier:"RECOMMEND", flag:true }
+  ],
+  attention: [
+    { mk:"🔴", t:"4 contacts above risk 0.85 — three are second-or-later contacts on the same issue." },
+    { mk:"🟠", t:"11 approaching SLA breach within 30 minutes, mostly email in the logistics skill." },
+    { mk:"⚠️", t:"2 promises fall due today with no resolution logged." },
+    { mk:"📉", t:"Hindi voice queue has 6 waiting while 2 agents sit idle on English chat." }
+  ]
+};
+
+/* ═══════════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════════ */
+let view = "agent";
+let selected = "rahul";
+let litSource = null;
+let editing = false;
+const runtime = {};   // per-customer mutations: appended timeline, done actions, dismissed suggestion
+
+function rt(id) {
+  if (!runtime[id]) runtime[id] = { appended: [], done: new Set(), suggestion: "open" };
+  return runtime[id];
+}
+const cust = () => CUSTOMERS.find(c => c.id === selected);
+const esc = s => String(s).replace(/[&<>"]/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[m]));
+
+/* ═══════════════════════════════════════════════════════════
+   RENDER
+   ═══════════════════════════════════════════════════════════ */
+function render() {
+  document.getElementById("app").innerHTML =
+    view === "agent" ? queueHTML() + stageHTML() + ctxHTML() : queueHTML() + opsHTML();
+  bind();
+}
+
+/* ── queue ──────────────────────────────────────────── */
+function riskClass(r) { return r >= 0.75 ? "hot" : r >= 0.55 ? "warm" : "cool"; }
+
+function queueHTML() {
+  const items = CUSTOMERS.map(c => `
+    <button class="qitem" data-pick="${c.id}" ${c.id === selected ? 'aria-current="true"' : ""}>
+      <div class="qrow">
+        <span class="risk ${riskClass(c.risk)}">${c.risk.toFixed(2)}</span>
+        <span class="qname">${esc(c.name)}</span>
+        ${c.live ? '<span class="livedot"></span>' : ""}
+      </div>
+      <div class="qmeta">
+        <span class="tel">${CH[c.channel]} ${c.channel} · ${esc(c.wait)}</span>
+      </div>
+      <div class="qsub">${esc(c.intent)} · order ${esc(c.order)}</div>
+      <div class="qdriver">${esc(c.driver)}</div>
+    </button>`).join("");
+
+  return `<nav class="queue">
+    <div class="panelhead">
+      <span class="eyebrow">Team queue · all channels</span>
+      <span class="tel">↓ risk</span>
+    </div>
+    ${items}
+    <div class="autoblock">
+      <h4>Auto-resolving · 14</h4>
+      <div class="autoline"><span>Order status</span><span>6</span></div>
+      <div class="autoline"><span>Tracking link</span><span>4</span></div>
+      <div class="autoline"><span>Return policy</span><span>3</span></div>
+      <div class="autoline"><span>Store hours</span><span>1</span></div>
+      <div class="note">avg confidence 0.96 · avg resolution 38s · 0 escalations in the last hour</div>
+    </div>
+  </nav>`;
+}
+
+/* ── stage ──────────────────────────────────────────── */
+function nodeHTML(n) {
+  if (n.gapDays !== undefined) {
+    return `<div class="gap ${n.quiet ? "quiet" : ""}">
+      <div class="amount">${n.gapDays}<span style="font-size:.42em;letter-spacing:.08em;margin-left:.3em">DAY${n.gapDays > 1 ? "S" : ""}</span></div>
+      <div class="why">${n.why}</div>
+    </div>`;
+  }
+  const glyph = n.kind === "ai" ? "✦" : n.kind === "act" ? "✓" : CH[n.ch] || "•";
+  const cls = n.kind === "ai" ? "ai" : n.kind === "act" ? "act" : n.kind === "alert" ? "alert" : "";
+  const sourced = litSource === n.id ? " sourced" : "";
+  const day = n.day ? `<div class="daymark"><span class="eyebrow">${esc(n.day)}</span></div>` : "";
+  const annot = (n.annot || []).map(a => `<span class="tel">${a}</span>`).join("");
+
+  return `${day}
+    <div class="tnode ${cls}${sourced}" data-node="${n.id || ""}">
+      <div class="glyph">${glyph}</div>
+      <div class="tmeta">
+        <span class="tactor">${esc(n.who)}</span>
+        <span class="tel">${CH[n.ch] || ""} ${esc(n.ch)} · ${esc(n.t)}</span>
+      </div>
+      <div class="bubble">${n.html || esc(n.text)}</div>
+      ${annot ? `<div class="annot">${annot}</div>` : ""}
+    </div>`;
+}
+
+function suggestHTML(c) {
+  const st = rt(c.id).suggestion;
+  if (st === "sent")      return `<div class="hint" style="margin-left:68px;max-width:640px"><b>Sent.</b> Draft accepted without edits — logged to the evaluation set as agreement.</div>`;
+  if (st === "discarded") return `<div class="hint" style="margin-left:68px;max-width:640px"><b>Discarded.</b> Logged as a negative example. This intent's edit rate is now under review.</div>`;
+
+  const body = editing
+    ? `<div class="body"><textarea id="draft">${esc(c.suggestion.text)}</textarea></div>`
+    : `<div class="body">${esc(c.suggestion.text)}</div>`;
+
+  return `<div class="suggest">
+    <header>
+      <span class="eyebrow" style="color:var(--thread)">✦ Suggested reply</span>
+      <span class="tel" style="color:var(--thread)">confidence ${c.suggestion.conf.toFixed(2)}</span>
+    </header>
+    ${body}
+    <div class="cites">${c.suggestion.cites.map(x => `<span class="cite">${esc(x)}</span>`).join("")}</div>
+    <div class="acts">
+      <button class="btn primary" data-send>${editing ? "Send edited reply" : "Send"}</button>
+      ${editing ? "" : '<button class="btn" data-edit>Edit</button>'}
+      <button class="btn ghost" data-discard>Discard</button>
+    </div>
+  </div>`;
+}
+
+function stageHTML() {
+  const c = cust();
+  const nodes = c.timeline.concat(rt(c.id).appended).map(nodeHTML).join("");
+  return `<section class="stage">
+    <div class="stagehead">
+      <h1>${esc(c.name)} · ${esc(c.intent)}</h1>
+      <div class="sub">
+        <span class="badge ${riskClass(c.risk)}">risk ${c.risk.toFixed(2)}</span>
+        <span class="badge thread">${c.timeline.filter(n => n.kind === "customer").length} contacts · 1 thread</span>
+        <span class="tel">order ${esc(c.order)} · ${esc(c.tier)} · ${esc(c.tenure)}</span>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:16px">
+      <b>Try it:</b> click any message to see which facts it taught the system — those entities light up on the right.
+      Then run a Next Best Action. The irreversible one behaves differently.
+    </div>
+    <div class="timeline">${nodes}${suggestHTML(c)}
+      <div class="composer">
+        <input placeholder="Type a reply…" aria-label="Reply">
+        <button class="btn">Send</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ── context rail ───────────────────────────────────── */
+function ctxHTML() {
+  const c = cust();
+  const track = c.sentimentTrack;
+  const spark = track.map(v => {
+    const h = Math.round(8 + Math.abs(v) * 30);
+    return `<i style="height:${h}px"></i>`;
+  }).join("");
+
+  const flags = c.flags.map(f =>
+    `<div class="flag ${f.k}"><b>${esc(f.t)}</b>${f.b}</div>`).join("") ||
+    `<div class="note">No open risk flags on this customer.</div>`;
+
+  const ents = c.entities.map(e =>
+    `<div class="ent ${litSource && e.from === litSource ? "lit" : ""}" data-ent="${e.id}">
+       <span class="tick">✓</span>${esc(e.label)}
+     </div>`).join("");
+
+  const done = rt(c.id).done;
+  const nba = c.nba.map((a, i) => {
+    const isDone = done.has(a.id);
+    return `<div class="nba ${isDone ? "done" : ""}">
+      <div class="rank">${String(i + 1).padStart(2, "0")}</div>
+      <div class="title">${esc(a.title)}</div>
+      <div class="facts">
+        <span class="tel">conf ${a.conf.toFixed(2)}</span>
+        <span class="badge ${a.reversible ? "cool" : "hot"}">${a.reversible ? "↩ reversible" : "⚠ irreversible"}</span>
+      </div>
+      <button class="btn ${isDone ? "" : a.reversible ? "primary" : ""}" data-act="${a.id}" ${isDone ? "disabled" : ""}>
+        ${isDone ? "✓ Executed" : a.reversible ? "Execute" : "Request approval"}
+      </button>
+    </div>`;
+  }).join("");
+
+  return `<aside class="ctx">
+    <div class="ctxsec">
+      <div class="who">
+        <div class="avatar">${esc(c.initials)}</div>
+        <div><b>${esc(c.name)}</b><span class="tel">${esc(c.tier)} · ${esc(c.tenure)}</span></div>
+      </div>
+      <div style="margin-top:11px">
+        <div class="kv"><span>Lifetime value</span><span>${esc(c.ltv)}</span></div>
+        <div class="kv"><span>Contacts, 30 days</span><span>${track.length}</span></div>
+      </div>
+    </div>
+
+    <div class="ctxsec">
+      <h3>Sentiment trajectory</h3>
+      <div class="sparkrow">${spark}</div>
+      <div class="tel">${track.map(v => v.toFixed(2)).join("  →  ")}</div>
+      <div class="note">Trajectory, not point-in-time. A customer improving from −0.9 to −0.6 is being de-escalated; one falling from −0.15 to −0.72 is not.</div>
+    </div>
+
+    ${c.flags.length ? `<div class="ctxsec"><h3>Risk flags</h3>${flags}</div>` : ""}
+
+    <div class="ctxsec">
+      <h3>Already known</h3>
+      ${ents}
+      <div class="dontask">DO NOT ASK AGAIN</div>
+    </div>
+
+    <div class="ctxsec">
+      <h3>Next best action</h3>
+      ${nba}
+    </div>
+  </aside>`;
+}
+
+/* ── ops view ───────────────────────────────────────── */
+function opsHTML() {
+  const stats = OPS.stats.map(s => `
+    <div class="stat">
+      <div class="eyebrow">${esc(s.label)}</div>
+      <div class="n">${esc(s.n)}</div>
+      <div class="d ${s.cls}">${esc(s.d)}</div>
+    </div>`).join("");
+
+  const rows = OPS.intents.map(i => `
+    <tr class="${i.flag ? "flagged" : ""}">
+      <td>${esc(i.name)}</td>
+      <td>${esc(i.cont)}</td>
+      <td>${esc(i.csat)}</td>
+      <td><span class="tier ${i.tier}">${i.tier}</span></td>
+    </tr>`).join("");
+
+  const attn = OPS.attention.map(a =>
+    `<div class="attn"><span class="mk">${a.mk}</span><span>${esc(a.t)}</span></div>`).join("");
+
+  return `<section class="stage"><div class="ops">
+    <div class="opsgrid">${stats}</div>
+    <div class="opscols">
+      <div class="card">
+        <h3>Needs attention</h3>
+        <div>${attn}</div>
+      </div>
+      <div class="card">
+        <h3>AI performance by intent</h3>
+        <div>
+          <table>
+            <thead><tr><th>Intent</th><th>Contained</th><th>CSAT Δ</th><th>Tier</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="note"><strong>complaint</strong> was auto-demoted from Auto to Recommend at 06:12 — its
+          CSAT delta breached the hard gate. The system caught its own regression without waiting for a human.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="opscols" style="margin-top:14px">
+      <div class="card">
+        <h3>Monthly savings · counterfactual shown explicitly</h3>
+        <div>
+          <table>
+            <tbody>
+              <tr><td>Contacts contained by AI · 70,000 × ₹46</td><td style="text-align:right">₹32,20,000</td></tr>
+              <tr><td>AHT reduction · 1,30,000 × ₹46 × 25%</td><td style="text-align:right">₹14,95,000</td></tr>
+              <tr><td><strong>Gross avoided labour cost</strong></td><td style="text-align:right"><strong>₹47,15,000</strong></td></tr>
+              <tr><td>Realization factor · attrition-based, not layoffs</td><td style="text-align:right">× 0.80</td></tr>
+              <tr><td>Less platform + usage</td><td style="text-align:right">− ₹12,00,000</td></tr>
+              <tr><td><strong>Net monthly benefit</strong></td><td style="text-align:right"><strong>₹25,72,000</strong></td></tr>
+            </tbody>
+          </table>
+          <div class="note">The realization discount is shown rather than buried. A dashboard claiming the gross
+          figure gets discounted by the CFO anyway — at a rate they pick, not one we can defend.</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Counter-metrics · watching ourselves</h3>
+        <div>
+          <div class="kv"><span>Re-contact on AI-resolved</span><span style="color:var(--cool)">4.1% ✓</span></div>
+          <div class="kv"><span>CSAT after AI→human escalation</span><span style="color:var(--warm)">4.02 ⚠</span></div>
+          <div class="kv"><span>Agent override rate on drafts</span><span style="color:var(--cool)">19% ✓</span></div>
+          <div class="kv"><span>P99 draft latency</span><span style="color:var(--warm)">4.8s ⚠</span></div>
+          <div class="kv"><span>Silent action failures</span><span style="color:var(--cool)">0 ✓</span></div>
+          <div class="note">Two are amber and stay on the board. A dashboard that only shows wins is a dashboard
+          nobody senior believes.</div>
+        </div>
+      </div>
+    </div>
+  </div></section>`;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INTERACTION
+   ═══════════════════════════════════════════════════════════ */
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function nowStamp() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function runAction(a) {
+  const c = cust();
+  rt(c.id).done.add(a.id);
+  rt(c.id).appended.push({
+    id: "act-" + a.id, day: null, t: nowStamp(), who: "Priya S. via Sutra",
+    kind: "act", ch: "system",
+    html: `<strong>${esc(a.title)}</strong> — executed. ${esc(a.note)}`,
+    annot: ["✅ written back to OMS", "audit id " + Math.random().toString(36).slice(2, 10)]
+  });
+  render();
+  toast(a.title + " — executed and logged");
+}
+
+function bind() {
+  document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    selected = b.dataset.pick; litSource = null; editing = false; render();
+  });
+
+  document.querySelectorAll("[data-node]").forEach(n => n.onclick = () => {
+    const id = n.dataset.node;
+    litSource = (litSource === id || !id) ? null : id;
+    render();
+    if (litSource) {
+      const taught = cust().entities.filter(e => e.from === litSource).length;
+      toast(taught ? `This message taught the system ${taught} fact${taught > 1 ? "s" : ""}` : "No new facts came from this message");
+    }
+  });
+
+  const send = document.querySelector("[data-send]");
+  if (send) send.onclick = () => {
+    const c = cust();
+    const ta = document.getElementById("draft");
+    const text = ta ? ta.value : c.suggestion.text;
+    rt(c.id).appended.push({
+      id: "sent", day: null, t: nowStamp(), who: "Priya S.", kind: "agent", ch: c.channel,
+      text, annot: [editing ? "✎ edited before send · logged" : "✦ AI draft sent unedited"]
+    });
+    rt(c.id).suggestion = "sent"; editing = false; render();
+    toast(ta ? "Edited reply sent — diff captured for evaluation" : "Reply sent");
+  };
+
+  const edit = document.querySelector("[data-edit]");
+  if (edit) edit.onclick = () => { editing = true; render(); document.getElementById("draft")?.focus(); };
+
+  const disc = document.querySelector("[data-discard]");
+  if (disc) disc.onclick = () => {
+    rt(cust().id).suggestion = "discarded"; editing = false; render();
+    toast("Draft discarded — logged as a negative example");
+  };
+
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    const a = cust().nba.find(x => x.id === b.dataset.act);
+    if (a.reversible) return runAction(a);
+
+    // Irreversible: confirmation naming what cannot be undone, plus a 3s arm delay.
+    const scrim = document.getElementById("scrim");
+    const arm = document.getElementById("marm");
+    document.getElementById("mtitle").textContent = "This cannot be undone";
+    document.getElementById("mbody").innerHTML =
+      `<strong>${esc(a.title)}</strong><br>${esc(a.note)}
+       <div class="irrev"><strong>Permanent:</strong> the account cannot be reopened and the loyalty
+       balance cannot be restored. Confidence on this action is ${a.conf.toFixed(2)} — below the
+       threshold for any automated tier.</div>`;
+    scrim.hidden = false;
+    let left = 3;
+    arm.disabled = true; arm.textContent = `Arming… ${left}`;
+    clearInterval(arm._i);
+    arm._i = setInterval(() => {
+      left--;
+      if (left <= 0) { clearInterval(arm._i); arm.disabled = false; arm.textContent = "Close the account"; }
+      else arm.textContent = `Arming… ${left}`;
+    }, 1000);
+    arm.onclick = () => { scrim.hidden = true; clearInterval(arm._i); runAction(a); };
+  });
+}
+
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => {
+  document.getElementById("scrim").hidden = true;
+  clearInterval(document.getElementById("marm")._i);
+});
+document.getElementById("scrim").onclick = e => {
+  if (e.target.id === "scrim") { e.target.hidden = true; clearInterval(document.getElementById("marm")._i); }
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.getElementById("scrim").hidden = true;
+});
+
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  view = b.dataset.view;
+  document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  render();
+});
+
+document.getElementById("themebtn").onclick = () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const sysDark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const next = cur ? (cur === "dark" ? "light" : "dark") : (sysDark ? "light" : "dark");
+  document.documentElement.setAttribute("data-theme", next);
+};
+
+render();
+</script>
+</body>
+</html>
